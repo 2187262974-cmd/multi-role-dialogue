@@ -1,0 +1,54 @@
+# ═══════════════════════════════════════
+#  多角色对话系统 — Git 忽略规则
+# ═══════════════════════════════════════
+
+# ── 敏感信息（绝对不能提交！）──
+.env
+.env.local
+*.env
+
+# ── Python 缓存 & 编译文件 ──
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+dist/
+build/
+*.egg-info/
+.eggs/
+
+# ── 虚拟环境 ──
+venv/
+.venv/
+env/
+ENV/
+
+# ── IDE / 编辑器 ──
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# ── 日志文件 ──
+*.log
+logs/
+server*.log
+
+# ── 导出文件（用户生成的内容）──
+exports/*
+!exports/.gitkeep
+
+# ── 操作系统 ──
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ── 临时文件 ──
+*.tmp
+*.temp
+.cache/
+
+# ── Jupyter Notebook（如果将来用到）──
+.ipynb_checkpoints/

@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>多角色扮演交互式对话系统</title>
+<style>
+/* ═════════════ CSS Reset & Variables ═════════════ */
+:root {
+    --bg-primary: #0a0e1a;
+    --bg-secondary: #111827;
+    --bg-card: #1a2235;
+    --bg-input: #0d1321;
+    --border-color: #2a3654;
+    --text-primary: #e8ecf4;
+    --text-secondary: #8896b3;
+    --text-muted: #5a6a8a;
+    --accent-blue: #3b82f6;
+    --accent-purple: #8b5cf6;
+    --accent-green: #10b981;
+    --accent-red: #ef4444;
+    --accent-orange: #f59e0b;
+    --accent-cyan: #06b6d4;
+    --pro-color: #3b82f6;
+    --con-color: #ef4444;
+    --radius: 12px;
+    --shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    min-height:100vh;
+    line-height:1.6;
+}
+
+/* ═════════════ Layout ═════════════ */
+.app { display:flex; height:100vh; overflow:hidden; }
+.sidebar {
+    width:340px; min-width:340px;
+    background:var(--bg-secondary);
+    border-right:1px solid var(--border-color);
+    display:flex; flex-direction:column;
+    z-index:10;
+}
+.main-panel {
+    flex:1; display:flex; flex-direction:column;
+    overflow:hidden;
+    position:relative;
+}
+.sidebar-header {
+    padding:20px 24px;
+    border-bottom:1px solid var(--border-color);
+    background:linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+}
+.sidebar-header h1 {
+    font-size:18px; font-weight:700;
+    background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+    margin-bottom:4px;
+}
+.sidebar-header .subtitle { font-size:12px; color:var(--text-muted); }
+
+/* ═════════════ Tabs ═════════════ */
+.tabs { display:flex; border-bottom:1px solid var(--border-color); }
+.tab-btn {
+    flex:1; padding:12px; text-align:center;
+    background:none; border:none; color:var(--text-secondary);
+    cursor:pointer; font-size:13px; transition:all .2s;
+    border-bottom:2px solid transparent;
+}
+.tab-btn:hover { color:var(--text-primary); background:rgba(255,255,255,.03); }
+.tab-btn.active { color:var(--accent-blue); border-bottom-color:var(--accent-blue); }
+
+/* ═════════════ Tab Panels ═════════════ */
+.tab-panel { display:none; flex:1; overflow-y:auto; padding:16px; }
+.tab-panel.active { display:block; }
+.tab-content-scrollable { max-height:calc(100vh - 220px); overflow-y:auto; padding-right:4px; }
+
+/* ═════════════ Forms & Inputs ═════════════ */
+.form-group { margin-bottom:14px; }
+.form-group label {
+    display:block; font-size:12px; font-weight:600;
+    color:var(--text-secondary); margin-bottom:5px;
+}
+.form-control {
+    width:100%; padding:10px 12px;
+    background:var(--bg-input); border:1px solid var(--border-color);
+    border-radius:8px; color:var(--text-primary);
+    font-size:13px; outline:none; transition:border .2s;
+}
+.form-control:focus { border-color:var(--accent-blue); box-shadow:0 0 0 2px rgba(59,130,246,.15); }
+textarea.form-control { resize:vertical; min-height:70px; font-family:inherit; }
+select.form-control { appearance:auto; }
+
+.row2 { display:flex; gap:10px; }
+.row2 > * { flex:1; }
+
+/* ═════════════ Buttons ═════════════ */
+.btn {
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    padding:10px 18px; border-radius:8px; border:none;
+    font-size:13px; font-weight:600; cursor:pointer;
+    transition:all .2s; white-space:nowrap;
+}
+.btn-primary {
+    background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+    color:#fff;
+}
+.btn-primary:hover { transform:translateY(-1px); box-shadow:0 4px 16px rgba(59,130,246,.35); }
+.btn-success { background:var(--accent-green); color:#fff; }
+.btn-danger { background:var(--accent-red); color:#fff; }
+.btn-warning { background:var(--accent-orange); color:#fff; }
+.btn-outline {
+    background:transparent; border:1px solid var(--border-color);
+    color:var(--text-secondary);
+}
+.btn-outline:hover { border-color:var(--accent-blue); color:var(--accent-blue); }
+.btn-sm { padding:6px 12px; font-size:12px; }
+.btn-block { width:100%; }
+
+.btn:disabled { opacity:.45; cursor:not-allowed; transform:none !important; }
+
+/* ═════════════ Status Bar ═════════════ */
+.status-bar {
+    position:absolute; top:0; left:0; right:0;
+    padding:10px 20px; display:flex; align-items:center; gap:12px;
+    background:var(--bg-secondary); border-bottom:1px solid var(--border-color);
+    z-index:5;
+}
+.status-dot {
+    width:8px; height:8px; border-radius:50%;
+    background:var(--text-muted);
+}
+.status-dot.ready { background:var(--accent-green); box-shadow:0 0 8px rgba(16,185,129,.5); }
+.status-dot.running { background:var(--accent-orange); animation:pulse 1.2s infinite; }
+.status-dot.error { background:var(--accent-red); }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+.status-text { font-size:12px; color:var(--text-secondary); }
+.backend-badge {
+    font-size:11px; padding:3px 10px; border-radius:20px;
+    background:rgba(139,92,246,.15); color:var(--accent-purple);
+    border:1px solid rgba(139,92,246,.25);
+}
+
+/* ═════════════ Dialogue Area (Main) ═════════════ */
+.dialogue-area {
+    flex:1; overflow-y:auto; padding:80px 32px 32px;
+}
+.dialogue-area.empty {
+    display:flex; align-items:center; justify-content:center;
+}
+.empty-state {
+    text-align:center; color:var(--text-muted);
+}
+.empty-state .icon { font-size:64px; margin-bottom:16px; opacity:.3; }
+.empty-state h2 { font-size:20px; color:var(--text-secondary); margin-bottom:8px; }
+.empty-state p { font-size:14px; max-width:400px; }
+
+/* ═════════════ Round Card ═════════════ */
+.round-card {
+    background:var(--bg-card); border-radius:var(--radius);
+    border:1px solid var(--border-color); margin-bottom:20px;
+    box-shadow:var(--shadow); overflow:hidden;
+}
+.round-header {
+    padding:14px 20px; display:flex; align-items:center; justify-content:space-between;
+    background:linear-gradient(90deg, rgba(59,130,246,.08), rgba(139,92,246,.08));
+    border-bottom:1px solid var(--border-color);
+}
+.round-title { font-size:14px; font-weight:700; color:var(--accent-blue); }
+.round-meta { font-size:11px; color:var(--text-muted); }
+.round-body { padding:16px 20px; }
+
+/* ═════════════ Utterance (Single Speech) ═════════════ */
+.utterance {
+    margin-bottom:16px; position:relative; padding-left:48px;
+}
+.utterance:last-child { margin-bottom:0; }
+.avatar {
+    position:absolute; left:0; top:0;
+    width:36px; height:36px; border-radius:10px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:14px; font-weight:800; color:#fff; flex-shrink:0;
+}
+.av-R01 { background: linear-gradient(135deg,#3b82f6,#2563eb); }
+.av-R02 { background: linear-gradient(135deg,#8b5cf6,#7c3aed); }
+.av-R03 { background: linear-gradient(135deg,#ef4444,#dc2626); }
+.av-R04 { background: linear-gradient(135deg,#10b981,#059669); }
+.av-R05 { background: linear-gradient(135deg,#f59e0b,#d97706); }
+.av-custom { background: linear-gradient(135deg,#06b6d4,#0891b2); }
+.utterance-name {
+    font-size:13px; font-weight:700; margin-bottom:4px;
+    display:inline-flex; align-items:center; gap:6px;
+}
+.debate-tag-pro {
+    font-size:10px; padding:1px 8px; border-radius:10px;
+    background:rgba(59,130,246,.15); color:var(--pro-color);
+    border:1px solid rgba(59,130,246,.3);
+}
+.debate-tag-con {
+    font-size:10px; padding:1px 8px; border-radius:10px;
+    background:rgba(239,68,68,.15); color:var(--con-color);
+    border:1px solid rgba(239,68,68,.3);
+}
+.utterance-text {
+    font-size:14px; color:var(--text-primary); line-height:1.75;
+    white-space:pre-wrap; word-break:break-word;
+}
+
+/* ═════════════ Role Card (in sidebar) ═════════════ */
+.role-card {
+    background:var(--bg-card); border:1px solid var(--border-color);
+    border-radius:10px; padding:12px; margin-bottom:10px;
+    cursor:pointer; transition:all .2s;
+}
+.role-card:hover { border-color:var(--accent-blue); transform:translateX(2px); }
+.role-card.selected { border-color:var(--accent-purple); background:rgba(139,92,246,.06); }
+.role-card-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+.role-card-id {
+    font-size:11px; font-weight:700; padding:2px 8px;
+    border-radius:6px; color:#fff;
+}
+.role-card-name { font-size:13px; font-weight:700; }
+.role-card-persona { font-size:11px; color:var(--text-secondary); line-height:1.5; }
+.role-actions { display:flex; gap:4px; margin-top:6px; }
+
+/* ═════════════ Modal ═════════════ */
+.modal-overlay {
+    position:fixed; inset:0; background:rgba(0,0,0,.65);
+    display:none; align-items:center; justify-content:center;
+    z-index:100; backdrop-filter:blur(4px);
+}
+.modal-overlay.open { display:flex; }
+.modal {
+    width:520px; max-width:90vw; max-height:85vh; overflow-y:auto;
+    background:var(--bg-secondary); border:1px solid var(--border-color);
+    border-radius:16px; box-shadow:0 20px 60px rgba(0,0,0,.5);
+    padding:24px;
+}
+.modal h2 { font-size:18px; margin-bottom:16px; }
+.modal .form-group { margin-bottom:12px; }
+.modal-footer { display:flex; justify-content:flex-end; gap:8px; margin-top:20px; padding-top:16px; border-top:1px solid var(--border-color); }
+
+/* ═════════════ Scrollbar ═════════════ */
+::-webkit-scrollbar { width:6px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--border-color); border-radius:3px; }
+::-webkit-scrollbar-thumb:hover { background:var(--text-muted); }
+
+/* ═════════════ Action Bar (bottom) ═════════════ */
+.action-bar {
+    padding:12px 20px; border-top:1px solid var(--border-color);
+    background:var(--bg-secondary); display:flex; gap:8px; flex-wrap:wrap;
+}
+
+/* ═════════════ Animations ═════════════ */
+@keyframes fadeInUp {
+    from { opacity:0; transform:translateY(16px); }
+    to { opacity:1; transform:translateY(0); }
+}
+.round-card { animation:fadeInUp .35s ease-out both; }
+.round-card:nth-child(2) { animation-delay:.05s; }
+.round-card:nth-child(3) { animation-delay:.1s; }
+.round-card:nth-child(4) { animation-delay:.15s; }
+.round-card:nth-child(5) { animation-delay:.2s; }
+
+/* ═════════════ Responsive ═════════════ */
+@media(max-width:900px) {
+    .sidebar { display:none; }
+    .dialogue-area { padding:70px 16px 16px; }
+}
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+
+<!-- ═══ Sidebar ═══ -->
+<aside class="sidebar">
+    <div class="sidebar-header">
+        <h1>🎭 多角色对话系统</h1>
+        <p class="subtitle">Multi-Role Interactive Dialogue v2.0 ⚡</p>
+    </div>
+
+    <div class="tabs">
+        <button class="tab-btn active" data-tab="config">⚙️ 配置</button>
+        <button class="tab-btn" data-tab="roles">👥 角色</button>
+        <button class="tab-btn" data-tab="debate">⚔️ 辩论</button>
+        <button class="tab-btn" data-tab="skills">📦 导入Skill</button>
+    </div>
+
+    <!-- 配置面板 -->
+    <div class="tab-panel active" id="panel-config">
+        <div class="tab-content-scrollable">
+            <div class="form-group">
+                <label>讨论主题 *</label>
+                <textarea class="form-control" id="topicInput"
+                    placeholder="输入你想要讨论或辩论的主题...&#10;&#10;例如：人工智能是否会取代人类工作？"></textarea>
+            </div>
+            <div class="row2">
+                <div class="form-group">
+                    <label>模式</label>
+                    <select class="form-control" id="modeSelect">
+                        <option value="discussion">自由讨论</option>
+                        <option value="debate">辩论赛</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>轮次</label>
+                    <select class="form-control" id="roundsSelect">
+                        <option value="3">3轮</option>
+                        <option value="5" selected>5轮</option>
+                        <option value="8">8轮</option>
+                        <option value="10">10轮</option>
+                        <option value="15">15轮</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>每轮发言角色数</label>
+                <select class="form-control" id="perRoundSelect">
+                    <option value="2">2个</option>
+                    <option value="3" selected>3个（推荐）</option>
+                    <option value="5">全部</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>额外规则（可选）</label>
+                <textarea class="form-control" id="rulesInput"
+                    placeholder="自定义额外规则，例如：&#10;- 每个人发言不超过200字&#10;- 必须用数据支撑观点"></textarea>
+            </div>
+            <div style="margin-top:16px;">
+                <button class="btn btn-primary btn-block" onclick="startDialogue()" id="startBtn">
+                    🚀 启动多角色对话
+                </button>
+            </div>
+            <div class="form-group" style="margin-top:12px;">
+                <button class="btn btn-outline btn-sm btn-block" onclick="testConnection()">
+                    🔗 测试API连接
+                </button>
+                <span id="connStatus" style="font-size:11px;color:var(--text-muted);display:block;margin-top:4px;text-align:center;"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 角色管理面板 -->
+    <div class="tab-panel" id="panel-roles">
+        <div class="tab-content-scrollable">
+            <div style="display:flex;gap:8px;margin-bottom:12px;">
+                <button class="btn btn-outline btn-sm" onclick="resetRoles()">🔄 重置默认</button>
+                <button class="btn btn-primary btn-sm" onclick="openRoleModal()">➕ 新增角色</button>
+            </div>
+            <div id="roleList"></div>
+        </div>
+    </div>
+
+    <!-- 辩论配置面板 -->
+    <div class="tab-panel" id="panel-debate">
+        <div class="tab-content-scrollable">
+            <div class="form-group">
+                <label>🔵 正方阵营</label>
+                <div id="proTeamList" style="min-height:40px;"></div>
+            </div>
+            <div class="form-group">
+                <label>🔴 反方阵营</label>
+                <div id="conTeamList" style="min-height:40px;"></div>
+            </div>
+            <p style="font-size:11px;color:var(--text-muted);">
+                提示：切换到「辩论」模式后，在此分配角色阵营。未分配的角色将作为中立观察者参与。
+            </p>
+        </div>
+    </div>
+
+    <!-- Skill导入面板 -->
+    <div class="tab-panel" id="panel-skills">
+        <div class="tab-content-scrollable">
+            <div style="display:flex;gap:8px;margin-bottom:14px;">
+                <button class="btn btn-primary btn-sm" onclick="discoverSkills()" id="discoverBtn">
+                    🔍 扫描Skill文件
+                </button>
+                <button class="btn btn-success btn-sm" onclick="importAllSkills()" id="importAllBtn" disabled>
+                    📥 一键导入全部
+                </button>
+            </div>
+
+            <!-- 发现结果 -->
+            <div id="skillDiscoverStatus" style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">
+                点击「扫描」查找项目目录下的 SKILL.md 人物文件
+            </div>
+
+            <div id="skillList"></div>
+
+            <!-- 预览Modal -->
+            <div class="modal-overlay" id="skillPreviewModal">
+                <div class="modal" style="max-width:640px;max-height:80vh;">
+                    <h2 id="previewTitle">📄 角色预览</h2>
+                    <div id="previewContent"></div>
+                    <div class="modal-footer">
+                        <button class="btn btn-outline" onclick="closePreviewModal()">关闭</button>
+                        <button class="btn btn-primary" onclick="importCurrentSkill()">✅ 导入此角色</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</aside>
+
+<!-- ═══ Main Panel ═══ -->
+<div class="main-panel">
+
+    <!-- 状态栏 -->
+    <div class="status-bar">
+        <div class="status-dot" id="statusDot"></div>
+        <span class="status-text" id="statusText">就绪 — 请在左侧配置并启动对话</span>
+        <span class="backend-badge" id="backendBadge">检测中...</span>
+    </div>
+
+    <!-- 对话展示区 -->
+    <div class="dialogue-area empty" id="dialogueArea">
+        <div class="empty-state" id="emptyState">
+            <div class="icon">🎭</div>
+            <h2>多角色交互式对话系统</h2>
+            <p>输入主题 → 选择模式 → 启动对话<br>观看AI角色围绕话题展开深度互动与辩论</p>
+        </div>
+    </div>
+
+    <!-- 底部操作栏 -->
+    <div class="action-bar">
+        <button class="btn btn-success btn-sm" onclick="runDialogue()" id="runBtn" disabled>
+            ▶️ 开始执行
+        </button>
+        <button class="btn btn-danger btn-sm" onclick="stopDialogue()" id="stopBtn" disabled>
+            ⏹️ 停止
+        </button>
+        <button class="btn btn-outline btn-sm" onclick="exportDialogue()" id="exportBtn" disabled>
+            📥 导出
+        </button>
+        <button class="btn btn-outline btn-sm" onclick="clearDialogue()">🗑️ 清空
+        </button>
+    </div>
+</div>
+
+</div><!-- end app -->
+
+
+<!-- ═══ 角色编辑Modal ═══ -->
+<div class="modal-overlay" id="roleModal">
+    <div class="modal">
+        <h2 id="modalTitle">新增角色</h2>
+        <input type="hidden" id="editRoleId">
+        <div class="form-group"><label>角色ID *</label><input class="form-control" id="r_id" placeholder="如 R06、C01"></div>
+        <div class="form-group"><label>角色名称 *</label><input class="form-control" id="r_name" placeholder="如 哲学家"></div>
+        <div class="form-group"><label>核心人设 *</label><input class="form-control" id="r_persona" placeholder="一句话描述此角色的核心特质"></div>
+        <div class="form-group"><label>知识领域 *</label><input class="form-control" id="r_knowledge" placeholder="擅长领域"></div>
+        <div class="form-group"><label>说话风格 *</label><input class="form-control" id="r_style" placeholder="语气、用词特点"></div>
+        <div class="form-group"><label>交互定位 *</label><input class="form-control" id="r_position" placeholder="在对话中的功能定位"></div>
+        <div class="form-group"><label>禁忌边界 *</label><input class="form-control" id="r_boundaries" placeholder="不能做什么"></div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" onclick="closeRoleModal()">取消</button>
+            <button class="btn btn-primary" onclick="saveRole()">保存</button>
+        </div>
+    </div>
+</div>
+
+
+<script>
+// ═════════════ State ═════════════
+const state = {
+    roles: [],
+    running: false,
+    rounds: [],
+    info: null,
+    pollTimer: null,
+    // v2.0 流式相关状态
+    sseSource: null,
+    streamText: '',        // 当前正在流式生成的文本
+    isStreaming: false,    // 是否正在接收流式数据
+};
+
+// ═════════════ Init ═════════════
+document.addEventListener('DOMContentLoaded', () => {
+    initTabs();
+    loadStatus();
+    loadRoles();
+});
+
+// Tab 切换
+function initTabs() {
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+        });
+    });
+}
+
+// ═════════════ API Calls ═════════════
+
+async function api(path, options = {}) {
+    const res = await fetch('/api' + path, {
+        headers: { 'Content-Type': 'application/json', ...options.headers },
+        ...options,
+        body: options.body ? JSON.stringify(options.body) : undefined,
+    });
+    const json = await res.json();
+    if (!res.ok && !json.ok) throw new Error(json.message || '请求失败');
+    return json;
+}
+
+// 加载状态
+async function loadStatus() {
+    try {
+        const s = await api('/status');
+        document.getElementById('backendBadge').textContent =
+            s.ready ? s.backend : '❌ 未配置';
+        updateStatusBar(s.ready ? 'ready' : 'error',
+            s.ready ? `后端就绪 (${s.backend})` : '请先在.env中配置API Key');
+    } catch(e) {
+        document.getElementById('backendBadge').textContent = '连接异常';
+    }
+}
+
+// 测试连接
+async function testConnection() {
+    const el = document.getElementById('connStatus');
+    el.textContent = '⏳ 连接中...';
+    try {
+        const r = await api('/test-connection', { method:'POST' });
+        el.textContent = r.ok ? '✅ ' + r.message : '❌ ' + r.message;
+        el.style.color = r.ok ? 'var(--accent-green)' : 'var(--accent-red)';
+    } catch(e) {
+        el.textContent = '❌ ' + e.message;
+        el.style.color = 'var(--accent-red)';
+    }
+}
+
+// ═════════════ Roles CRUD ═════════════
+
+async function loadRoles() {
+    const res = await api('/roles');
+    state.roles = res.roles || [];
+    renderRoleList();
+    renderDebateTeams();
+}
+
+function roleColorClass(id) {
+    return ['av-R01','av-R02','av-R03','av-R04','av-R05'].includes(`av-${id}`)
+        ? `av-${id}` : 'av-custom';
+}
+
+function renderRoleList() {
+    const container = document.getElementById('roleList');
+    container.innerHTML = state.roles.map(r => `
+        <div class="role-card" data-id="${r.id}">
+            <div class="role-card-header">
+                <span class="role-card-id ${roleColorClass(r.id)}">${r.id}</span>
+                <span class="role-card-name">${r.name}</span>
+            </div>
+            <div class="role-card-persona">${r.persona}</div>
+            <div class="role-actions">
+                <button class="btn btn-outline btn-sm" onclick="editRole('${r.id}')">✏️ 编辑</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteRole('${r.id}')">🗑️ 删除</button>
+            </div>
+        </div>
+    `).join('');
+}
+
+function resetRoles() { if(confirm('确定重置为默认5角色？')){ api('/roles/reset',{method:'POST'}).then(()=>loadRoles()); } }
+
+function openRoleModal(id) {
+    document.getElementById('modalTitle').textContent = id ? '编辑角色' : '新增角色';
+    document.getElementById('editRoleId').value = id || '';
+    if(id){
+        const r = state.roles.find(x=>x.id===id);
+        if(r){ Object.keys(r).forEach(k=>{const e=document.getElementById('r_'+k);if(e)e.value=r[k];}); }
+    } else {
+        ['id','name','persona','knowledge','style','position','boundaries'].forEach(k => {
+            document.getElementById('r_'+k).value='';
+        });
+    }
+    document.getElementById('roleModal').classList.add('open');
+}
+function closeRoleModal(){document.getElementById('roleModal').classList.remove('open');}
+
+function saveRole(){
+    const editId = document.getElementById('editRoleId').value;
+    const data = {};
+    ['id','name','persona','knowledge','style','position','boundaries'].forEach(k=>{
+        data[k]=document.getElementById('r_'+k).value.trim();
+    });
+    if(!data.id||!data.name||!data.persona){ alert('请填写必填字段'); return; }
+    const method = editId ? 'PUT':'POST';
+    const url = editId ? '/roles/update':'/roles/add';
+    api(url,{method,body:data}).then(()=>{
+        closeRoleModal();loadRoles();
+    }).catch(e=>alert(e.message));
+}
+
+function editRole(id){openRoleModal(id);}
+async function deleteRole(id){
+    if(!confirm(`确定删除角色 ${id}？`)) return;
+    await api(`/roles/remove/${id}`,{method:'DELETE'});loadRoles();
+}
+
+// ═════════════ Debate Teams ═════════════
+
+let proIds=[], conIds=[];
+
+function renderDebateTeams(){
+    document.getElementById('proTeamList').innerHTML = state.roles.map(r=>`
+        <label style="display:block;padding:6px 10px;margin:3px 0;border-radius:6px;
+            background:${proIds.includes(r.id)?'rgba(59,130,246,.12)':'transparent'};
+            border:1px solid ${proIds.includes(r.id)?'var(--pro-color)':'var(--border-color)'};
+            cursor:pointer;font-size:12px;" onclick="togglePro('${r.id}')">
+            <input type="checkbox" ${proIds.includes(r.id)?'checked':''} style="margin-right:6px;">
+            <span class="role-card-id ${roleColorClass(r.id)}" style="padding:1px 6px;font-size:10px;">${r.id}</span>
+            ${r.name}
+        </label>`).join('');
+
+    document.getElementById('conTeamList').innerHTML = state.roles.map(r=>`
+        <label style="display:block;padding:6px 10px;margin:3px 0;border-radius:6px;
+            background:${conIds.includes(r.id)?'rgba(239,68,68,.12)':'transparent'};
+            border:1px solid ${conIds.includes(r.id)?'var(--con-color)':'var(--border-color)'};
+            cursor:pointer;font-size:12px;" onclick="toggleCon('${r.id}')">
+            <input type="checkbox" ${conIds.includes(r.id)?'checked':''} style="margin-right:6px;">
+            <span class="role-card-id ${roleColorClass(r.id)}" style="padding:1px 6px;font-size:10px;">${r.id}</span>
+            ${r.name}
+        </label>`).join('');
+}
+
+function togglePro(id){
+    if(proIds.includes(id)){proIds=proIds.filter(x=>x!==id);} else{proIds.push(id); conIds=conIds.filter(x=>x!==id);}
+    renderDebateTeams();
+}
+function toggleCon(id){
+    if(conIds.includes(id)){conIds=conIds.filter(x=>x!==id);} else{conIds.push(id); proIds=proIds.filter(x=>x!==id);}
+    renderDebateTeams();
+}
+
+// ═════════════ Dialogue Control ═════════════
+
+async function startDialogue(){
+    const topic = document.getElementById('topicInput').value.trim();
+    if(!topic){alert('请输入讨论主题！');return;}
+
+    const mode = document.getElementById('modeSelect').value;
+    const rounds = parseInt(document.getElementById('roundsSelect').value);
+    const perRound = parseInt(document.getElementById('perRoundSelect').value);
+    const rules = document.getElementById('rulesInput').value.trim();
+
+    const body = { topic, mode, rounds, roles_per_round: perRound, custom_rules:rules };
+    if(mode==='debate'){ body.pro_ids=proIds; body.con_ids=conIds; }
+
+    try{
+        const res = await api('/dialogue/start',{method:'POST', body});
+        state.info = res;
+        state.rounds=[];
+        document.getElementById('runBtn').disabled=false;
+        document.getElementById('exportBtn').disabled=true;
+        document.getElementById('emptyState').style.display='none';
+        document.getElementById('dialogueArea').innerHTML='';
+        document.getElementById('dialogueArea').classList.remove('empty');
+        updateStatusBar('ready', `会话已就绪 — ${topic}`);
+        alert('会话配置完成！点击「开始执行」启动多角色对话。');
+    }catch(e){ alert(e.message);}
+}
+
+async function runDialogue(){
+    state.running=true;
+    state.isStreaming=true;
+    state.streamText='';
+    document.getElementById('runBtn').disabled=true;
+    document.getElementById('stopBtn').disabled=false;
+    updateStatusBar('running', '⚡ 对话生成中（流式输出）...');
+    try{
+        await api('/dialogue/run',{method:'POST'});
+        // 🚀 v2.0: 使用 SSE 流式接收（替代纯轮询）
+        connectSSE();
+        // 同时保留轮询作为 round_complete 事件的补充
+        startPolling();
+    } catch(e){ alert(e.message); stopPolling(); disconnectSSE(); }
+}
+
+// ═════════════ SSE Streaming (v2.0) ═════════════
+
+function connectSSE(){
+    if(state.sseSource) state.sseSource.close();
+    try {
+        const es = new EventSource('/api/dialogue/stream');
+        state.sseSource = es;
+
+        es.addEventListener('chunk', (e) => {
+            try {
+                const d = JSON.parse(e.data);
+                if(d.text){
+                    state.streamText += d.text;
+                    renderStreamingPreview();
+                }
+            } catch(err){}
+        });
+
+        es.addEventListener('round_complete', (e) => {
+            try {
+                const rd = JSON.parse(e.data);
+                // 检查是否已存在该轮次（避免重复）
+                if(!state.rounds.find(r=>r.round===rd.round)){
+                    state.rounds.push(rd);
+                    state.streamText=''; // 清空流式文本
+                    state.isStreaming=false;
+                    renderRounds();
+                }
+            } catch(err){}
+        });
+
+        es.addEventListener('session_complete', (e) => {
+            try {
+                const d = JSON.parse(e.data);
+                stopPolling();
+                disconnectSSE();
+                state.running=false;
+                state.isStreaming=false;
+                updateStatusBar('ready', `对话完成！共${state.rounds.length}轮`);
+                document.getElementById('runBtn').disabled=true;
+                document.getElementById('stopBtn').disabled=true;
+                document.getElementById('exportBtn').disabled=false;
+            } catch(err){}
+        });
+
+        es.addEventListener('error', (e) => {
+            console.warn('SSE连接中断，回退到轮询模式');
+            disconnectSSE();
+        });
+    } catch(err){
+        console.warn('SSE不可用，使用轮询模式:', err);
+    }
+}
+
+function disconnectSSE(){
+    if(state.sseSource){
+        state.sseSource.close();
+        state.sseSource=null;
+    }
+}
+
+function renderStreamingPreview(){
+    // 在对话区域底部显示流式生成的实时文本
+    let area=document.getElementById('dialogueArea');
+    let preview=document.getElementById('streamingPreview');
+
+    if(!preview && state.streamText){
+        preview=document.createElement('div');
+        preview.id='streamingPreview';
+        preview.className='round-card';
+        preview.style.borderColor='var(--accent-purple)';
+        preview.style.animation='none';
+
+        // 找到当前的轮次号
+        const rnd=state.rounds?state.rounds.length+1:1;
+        preview.innerHTML=`
+            <div class="round-header" style="background:linear-gradient(90deg,rgba(139,92,246,.08),rgba(59,130,246,.08))">
+                <span class="round-title" style="color:var(--accent-purple)">第 ${rnd} 轮 <span style="animation:pulse 1s infinite">✨生成中...</span></span>
+                <span class="round-meta" style="color:var(--accent-purple)">⚡ 实时流式输出</span>
+            </div>
+            <div class="round-body">
+                <div class="utterance-text" id="streamTextContent" style="white-space:pre-wrap;min-height:40px;color:var(--accent-cyan)"></div>
+            </div>`;
+        area.appendChild(preview);
+    }
+
+    const content=document.getElementById('streamTextContent');
+    if(content){
+        content.innerHTML=escapeHtml(state.streamText).replace(/\n/g,'<br>');
+        area.scrollTop=area.scrollHeight; // 自动滚动
+    }
+
+    // 更新状态栏显示字数
+    updateStatusBar('running', `⚡ 生成中... ${state.streamText.length} 字`);
+}
+
+async function stopDialogue(){
+    await api('/dialogue/stop',{method:'POST'});
+    stopPolling();
+    disconnectSSE();
+    state.running=false;
+    state.isStreaming=false;
+    updateStatusBar('ready', '已停止');
+    document.getElementById('stopBtn').disabled=true;
+    document.getElementById('runBtn').disabled=!state.info;
+    document.getElementById('exportBtn').disabled=state.rounds.length===0;
+}
+
+// 轮询进度
+function startPolling(){
+    if(state.pollTimer) clearInterval(state.pollTimer);
+    state.pollTimer=setInterval(async()=>{
+        try{
+            const res=await api('/poll');
+            state.running=res.running;
+            state.rounds=res.rounds||[];
+            renderRounds();
+
+            if(!state.running&&state.rounds.length>0){
+                stopPolling();
+                updateStatusBar('ready', `对话完成！共${state.rounds.length}轮`);
+                document.getElementById('runBtn').disabled=true;
+                document.getElementById('stopBtn').disabled=true;
+                document.getElementById('exportBtn').disabled=false;
+            }
+        }catch(e){ console.error('poll error:',e); }
+    },2000);
+}
+
+function stopPolling(){
+    if(state.pollTimer){clearInterval(state.pollTimer); state.pollTimer=null;}
+}
+
+function clearDialogue(){
+    if(state.running&&!confirm('对话正在进行中，确定清空？')) return;
+    stopPolling();
+    disconnectSSE();
+    state.running=false; state.rounds=[]; state.info=null;
+    state.streamText=''; state.isStreaming=false;
+    document.getElementById('dialogueArea').innerHTML=`
+        <div class="empty-state" id="emptyState">
+            <div class="icon">🎭</div>
+            <h2>多角色交互式对话系统</h2>
+            <p>输入主题 → 选择模式 → 启动对话<br>观看AI角色围绕话题展开深度互动与辩论</p>
+        </div>`;
+    document.getElementById('dialogueArea').classList.add('empty');
+    document.getElementById('runBtn').disabled=true;
+    document.getElementById('stopBtn').disabled=true;
+    document.getElementById('exportBtn').disabled=true;
+    updateStatusBar('ready','就绪 — 请在左侧配置并启动对话');
+}
+
+// ═════════════ Render Rounds ═════════════
+
+function renderRounds(){
+    const area=document.getElementById('dialogueArea');
+
+    // 如果正在流式生成中，不重新渲染（由 renderStreamingPreview 管理）
+    if(state.isStreaming && state.streamText) return;
+
+    area.innerHTML='';
+
+    if(state.rounds.length===0){
+        area.innerHTML=`<div class="empty-state"><div class="icon">⏳</div><h2>等待对话...</h2></div>`;
+        area.classList.add('empty');
+        return;
+    }
+    area.classList.remove('empty');
+
+    state.rounds.forEach((rd,idx)=>{
+        const card=document.createElement('div');
+        card.className='round-card';
+
+        let uttsHtml=rd.utterances.map(u=>{
+            const avCls=roleColorClass(u.role_id);
+            const debateTag=u.debate_side===undefined?'':
+                u.debate_side==='pro'
+                    ?`<span class="debate-tag-pro">正方</span>`
+                    :u.debate_side==='con'?`<span class="debate-tag-con">反方</span>`:'';
+            return `
+            <div class="utterance">
+                <div class="avatar ${avCls}">${(u.role_name||'?')[0]}</div>
+                <div class="utterance-name">
+                    【${u.role_id}-${u.role_name||'?'}】${debateTag}
+                </div>
+                <div class="utterance-text">${escapeHtml(u.content)}</div>
+            </div>`;
+        }).join('');
+
+        card.innerHTML=`
+            <div class="round-header">
+                <span class="round-title">第 ${rd.round} 轮</span>
+                <span class="round-meta">${rd.speaker_names?.join(', ')||''} · ${rd.timestamp||''}</span>
+            </div>
+            <div class="round-body">${uttsHtml}</div>`;
+        area.appendChild(card);
+
+        // 自动滚动到底部
+        area.scrollTop=area.scrollHeight;
+    });
+
+    // 如果还在运行且没有内容
+    if(state.running && state.rounds.length===0){
+        area.innerHTML=`<div class="empty-state"><div class="icon" style="animation:pulse 1s infinite;">🤖</div><h2>对话生成中...</h2><p>正在调用大模型生成多角色对话，请稍候...</p></div>`;
+    }
+}
+
+// 导出
+async function exportDialogue(){
+    try{
+        const fmt=prompt('选择导出格式:\n输入 markdown 或 json','markdown');
+        if(!fmt) return;
+        const res=await api('/dialogue/export?format='+encodeURIComponent(fmt));
+        if(res.ok){
+            // 创建下载链接
+            const blob=new Blob([res.content],{type:'text/plain;charset=utf-8'});
+            const url=URL.createObjectURL(blob);
+            const a=document.createElement('a');
+            a.href=url;a.download=res.filename;a.click();URL.revokeObjectURL(url);
+        }
+    }catch(e){alert('导出失败: '+e.message);}
+}
+
+// ═════════════ Utils ═════════════
+
+function escapeHtml(str){
+    if(!str)return '';
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function updateStatusBar(status, text){
+    const dot=document.getElementById('statusDot');
+    dot.className='status-dot '+status;
+    document.getElementById('statusText').textContent=text;
+}
+
+// ═════════════ Skill Import ═════════════
+
+let discoveredSkills = [];   // 扫描到的skill列表
+let currentPreviewDir = '';  // 当前预览的skill目录
+let currentPreviewChar = null; // 当前预览的角色数据
+
+async function discoverSkills(){
+    const btn=document.getElementById('discoverBtn');
+    btn.disabled=true; btn.textContent='⏳ 扫描中...';
+    document.getElementById('skillDiscoverStatus').textContent='正在扫描项目目录...';
+
+    try{
+        const res=await api('/skills/discover');
+        discoveredSkills=res.skills||[];
+        const el=document.getElementById('skillDiscoverStatus');
+        if(discoveredSkills.length===0){
+            el.textContent='🔍 未发现任何SKILL.md文件。请将包含SKILL.md的人物文件夹放入项目根目录（与multi-role-dialogue同级）。';
+        } else {
+            const imported=discoveredSkills.filter(s=>s.already_imported).length;
+            el.textContent=`✅ 发现 ${discoveredSkills.length} 个Skill文件（已导入${imported}个）`;
+            document.getElementById('importAllBtn').disabled=(discoveredSkills.length===imported);
+        }
+        renderSkillList();
+    }catch(e){
+        document.getElementById('skillDiscoverStatus').textContent='❌ 扫描失败: '+e.message;
+    }
+    btn.disabled=false; btn.textContent='🔍 扫描Skill文件';
+}
+
+function renderSkillList(){
+    const container=document.getElementById('skillList');
+    if(!discoveredSkills.length){
+        container.innerHTML='<div style="text-align:center;color:var(--text-muted);padding:30px 0;">暂无Skill文件</div>';
+        return;
+    }
+
+    container.innerHTML=discoveredSkills.map(s=>{
+        const status=s.already_imported
+            ? '<span style="font-size:10px;color:var(--accent-green);">✅ 已导入</span>'
+            : `<span style="font-size:10px;color:var(--accent-orange);">待导入 · ID:${s.predicted_id||'?'}</span>`;
+        return `
+        <div class="role-card" style="${s.already_imported?'opacity:.6;border-color:var(--accent-green)':''}">
+            <div class="role-card-header">
+                <span class="role-card-id av-custom">${s.predicted_id||'??'}</span>
+                <span class="role-card-name">${s.subject || s.name || '未命名'}</span>
+                ${status}
+            </div>
+            <div class="role-card-persona" style="font-size:11px;">
+                <b>路径:</b> ${s.dir.split(/[\\/]/).pop()}/SKILL.md<br>
+                ${s.has_meta?`<span style="color:var(--accent-purple)">📋 有 _meta.json</span>`:'<span style="color:var(--text-muted)">无meta</span>'}
+            </div>
+            <div class="role-actions">
+                <button class="btn btn-outline btn-sm" onclick="previewSkill('${s.dir}')" ${s.already_imported?'disabled':''}>👁️ 预览</button>
+                <button class="btn btn-primary btn-sm" onclick="importSingleSkill('${s.dir}')" ${s.already_imported?'disabled':''}>📥 导入</button>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+async function previewSkill(dir){
+    try{
+        const res=await api('/skills/preview/'+encodeURIComponent(dir));
+        currentPreviewDir=dir;
+        currentPreviewChar=res.character;
+        const c=res.character;
+
+        document.getElementById('previewTitle').textContent= `📄 角色预览 — ${c.name}`;
+        document.getElementById('previewContent').innerHTML=`
+            <table style="width:100%;border-collapse:collapse;font-size:13px;">
+                <tr><td style="padding:6px 0;color:var(--accent-blue);font-weight:700;width:90px;">角色ID</td><td>${c.id}</td></tr>
+                <tr><td style="padding:6px 0;color:var(--accent-blue);font-weight:700;">名称</td><td><b>${c.name}</b></td></tr>
+                <tr><td style="padding:6px 0;color:var(--accent-blue);font-weight:700;vertical-align:top;">核心人设</td><td style="white-space:pre-wrap;line-height:1.6">${escapeHtml(c.persona)}</td></tr>
+                <tr><td style="padding:6px 0;color:var(--accent-blue);font-weight:700;vertical-align:top;">知识领域</td><td style="white-space:pre-wrap;line-height:1.6">${escapeHtml(c.knowledge)}</td></tr>
+                <tr><td style="padding:6px 0;color:var(--accent-blue);font-weight:700;vertical-align:top;">说话风格</td><td style="white-space:pre-wrap;line-height:1.6;font-size:12px">${escapeHtml(c.style)}</td></tr>
+                <tr><td style="padding:6px 0;color:var(--accent-blue);font-weight:700;vertical-align:top;">交互定位</td><td>${c.position}</td></tr>
+                <tr><td style="padding:6px 0;color:var(--accent-blue);font-weight:700;vertical-align:top;">禁忌边界</td><td style="white-space:pre-wrap;line-height:1.6;font-size:12px">${escapeHtml(c.boundaries)}</td></tr>
+            </table>
+            ${res.warnings&&res.warnings.length?`<div style="margin-top:12px;padding:8px;background:rgba(245,158,11,.08);border-radius:8px;font-size:11px;color:var(--accent-orange);">⚠️ 警告：${res.warnings.join('; ')}</div>`:''}
+        `;
+        document.getElementById('skillPreviewModal').classList.add('open');
+    }catch(e){
+        alert('预览失败: '+e.message);
+    }
+}
+
+function closePreviewModal(){document.getElementById('skillPreviewModal').classList.remove('open');}
+
+async function importCurrentSkill(){
+    if(!currentPreviewDir){alert('请先预览一个Skill');return;}
+    await importSingleSkill(currentPreviewDir);
+    closePreviewModal();
+}
+
+async function importSingleSkill(dir){
+    try{
+        const res=await api('/skills/import',{method:'POST',body:{dirs:[dir]}});
+        alert(res.results[0].message);
+        await loadRoles();
+        discoverSkills(); // 刷新状态
+    }catch(e){alert('导入失败: '+e.message);}
+}
+
+async function importAllSkills(){
+    if(!confirm(`确定导入全部 ${discoveredSkills.filter(s=>!s.already_imported).length} 个未导入的Skill？`)) return;
+    const dirs=discoveredSkills.filter(s=>!s.already_imported).map(s=>s.dir);
+    if(!dirs.length){alert('没有需要导入的Skill');return;}
+    try{
+        const res=await api('/skills/import',{method:'POST',body:{dirs}});
+        alert(`导入完成！成功 ${res.imported}/${res.total}`);
+        await loadRoles();
+        discoverSkills();
+    }catch(e){alert('批量导入失败: '+e.message);}
+}
+
+</script>
+</body>
+</html>

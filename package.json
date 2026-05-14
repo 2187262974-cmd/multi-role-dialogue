@@ -1,0 +1,1 @@
+{"name": "multi-role-dialogue", "version": "1.0.0", "description": "多角色扮演交互式对话系统 — Web版", "main": "app.py", "scripts": {"start": "python app.py"}, "dependencies": {"flask": ">=3.0", "requests": ">=2.31", "python-dotenv": ">=1.0"}}
